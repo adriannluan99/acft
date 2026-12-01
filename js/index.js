@@ -24,7 +24,7 @@ const loop = setInterval(() => {
         ana.style.animation = 'none';
         ana.style.bottom = `${anaPosition}px`;
 
-        ana.src = './imagens/over.png';
+        ana.src = './imagens/over.PNG';
         ana.style.width = '150px'
         ana.style.marginLeft = '10px'
 
