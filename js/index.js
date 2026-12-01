@@ -34,3 +34,4 @@ const loop = setInterval(() => {
 }, 19);
 
 document.addEventListener('keydown', jump);
+document.addEventListener('pointerdown', jump);
