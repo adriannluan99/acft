@@ -74,6 +74,10 @@ body {
     animation: jump 750ms cubic-bezier(0.42, 0, 0.58, 1);
 }
 
+.game-board:not(.is-running) .jump {
+    animation-play-state: paused;
+}
+
 .cloud {
     width: clamp(180px, 42vw, 400px);
     position: absolute;

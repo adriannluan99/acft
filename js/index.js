@@ -15,7 +15,11 @@ let score = 0;
 let record = Number(localStorage.getItem(recordKey)) || 0;
 let startedAt = 0;
 let running = false;
+let pausedAt = null;
+let gameFrame = null;
 let nextObstacleTimer = null;
+let nextObstacleAt = null;
+let remainingObstacleDelay = null;
 let lastObstacleVariation = '';
 const characterHitboxInsets = { left: 0.21, right: 0.305, top: 0.035, bottom: 0.015 };
 const pineappleHitboxInsets = { left: 0.2, right: 0.3, top: 0.03, bottom: 0.05 };
@@ -86,21 +90,38 @@ const spawnObstacle = () => {
 
     obstacle.addEventListener('animationend', () => {
         obstacle.remove();
+        const delay = (500 + Math.random() * 700) / getGameSpeed();
         if (running) {
-            nextObstacleTimer = window.setTimeout(
-                spawnObstacle,
-                (500 + Math.random() * 700) / getGameSpeed()
-            );
+            scheduleNextObstacle(delay);
+        } else if (pausedAt !== null) {
+            remainingObstacleDelay = delay;
         }
     });
 
     gameBoard.append(obstacle);
 };
 
+const scheduleNextObstacle = (delay) => {
+    nextObstacleAt = performance.now() + delay;
+    nextObstacleTimer = window.setTimeout(() => {
+        nextObstacleTimer = null;
+        nextObstacleAt = null;
+        remainingObstacleDelay = null;
+        spawnObstacle();
+    }, delay);
+};
+
 const endGame = () => {
     running = false;
+    pausedAt = null;
+    if (gameFrame !== null) {
+        window.cancelAnimationFrame(gameFrame);
+        gameFrame = null;
+    }
     window.clearTimeout(nextObstacleTimer);
     nextObstacleTimer = null;
+    nextObstacleAt = null;
+    remainingObstacleDelay = null;
     gameBoard.classList.remove('is-running');
     ana.classList.remove('jump');
     ana.src = 'imagens/over.PNG';
@@ -119,6 +140,7 @@ const endGame = () => {
 };
 
 const updateGame = (now) => {
+    gameFrame = null;
     if (!running) {
         return;
     }
@@ -137,7 +159,7 @@ const updateGame = (now) => {
         return;
     }
 
-    window.requestAnimationFrame(updateGame);
+    gameFrame = window.requestAnimationFrame(updateGame);
 };
 
 const startGame = () => {
@@ -145,8 +167,11 @@ const startGame = () => {
     scoreElement.textContent = score;
     startedAt = performance.now();
     running = true;
+    pausedAt = null;
+    remainingObstacleDelay = null;
     window.clearTimeout(nextObstacleTimer);
     nextObstacleTimer = null;
+    nextObstacleAt = null;
     lastObstacleVariation = '';
     gameBoard.querySelectorAll('.obstacle').forEach((obstacle) => obstacle.remove());
 
@@ -157,8 +182,45 @@ const startGame = () => {
 
     gameBoard.classList.add('is-running');
     spawnObstacle();
-    window.requestAnimationFrame(updateGame);
+    gameFrame = window.requestAnimationFrame(updateGame);
 };
+
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden && running) {
+        running = false;
+        pausedAt = performance.now();
+        gameBoard.classList.remove('is-running');
+
+        if (nextObstacleTimer !== null) {
+            remainingObstacleDelay = Math.max(0, nextObstacleAt - pausedAt);
+            window.clearTimeout(nextObstacleTimer);
+            nextObstacleTimer = null;
+            nextObstacleAt = null;
+        }
+
+        if (gameFrame !== null) {
+            window.cancelAnimationFrame(gameFrame);
+            gameFrame = null;
+        }
+        return;
+    }
+
+    if (!document.hidden && pausedAt !== null) {
+        const now = performance.now();
+        startedAt += now - pausedAt;
+        pausedAt = null;
+        running = true;
+        gameBoard.classList.add('is-running');
+
+        if (remainingObstacleDelay !== null) {
+            const delay = remainingObstacleDelay;
+            remainingObstacleDelay = null;
+            scheduleNextObstacle(delay);
+        }
+
+        gameFrame = window.requestAnimationFrame(updateGame);
+    }
+});
 
 ana.addEventListener('animationend', (event) => {
     if (event.animationName === 'jump') {
