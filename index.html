@@ -10,15 +10,29 @@
     <title>ACFT</title>
 </head>
 <body>
-    <div class="game-board">
-        <img src="imagens/scenario.png" class="scenario">
-        <img src="imagens/cloud.png" class="cloud">
-        <img src="imagens/ana.GIF" class="ana">
-        <img src="imagens/pine.png" class="pine">
-        <img src="imagens/over.PNG" class="over">
-    </div>
-    <div class="game-down">
-        <img src="imagens/earth.png" class="earth">
-    </div>
+    <main class="game-board" aria-label="Jogo: desvie dos obstáculos">
+        <img src="imagens/scenario.png" class="scenario" alt="">
+        <img src="imagens/cloud.png" class="cloud" alt="">
+        <img src="imagens/ana.GIF" class="ana" alt="Ana, personagem do jogo">
+
+        <div class="game-hud" aria-live="polite">
+            <p>Pontos: <span class="score">0</span></p>
+            <p>Recorde: <span class="record">0</span></p>
+        </div>
+
+        <section class="game-screen start-screen">
+            <h1>ACFT</h1>
+            <p>Ajude a Ana a desviar dos obstáculos!</p>
+            <p class="controls-hint">Use Espaço, ↑ ou toque na tela para pular.</p>
+            <button class="start-button" type="button">Iniciar</button>
+        </section>
+
+        <section class="game-screen game-over-screen" hidden>
+            <h2>Fim de jogo!</h2>
+            <p>Sua pontuação: <span class="final-score">0</span></p>
+            <p class="new-record" hidden>Novo recorde!</p>
+            <button class="restart-button" type="button">Recomeçar</button>
+        </section>
+    </main>
 </body>
 </html>

@@ -1,37 +1,183 @@
+const gameBoard = document.querySelector('.game-board');
 const ana = document.querySelector('.ana');
-const pine = document.querySelector('.pine');
+const startScreen = document.querySelector('.start-screen');
+const gameOverScreen = document.querySelector('.game-over-screen');
+const startButton = document.querySelector('.start-button');
+const restartButton = document.querySelector('.restart-button');
+const scoreElement = document.querySelector('.score');
+const recordElement = document.querySelector('.record');
+const finalScoreElement = document.querySelector('.final-score');
+const newRecordMessage = document.querySelector('.new-record');
+
+const recordKey = 'acftRecord';
+const originalAnaSrc = ana.getAttribute('src');
+let score = 0;
+let record = Number(localStorage.getItem(recordKey)) || 0;
+let startedAt = 0;
+let running = false;
+let nextObstacleTimer = null;
+let lastObstacleVariation = '';
+const characterHitboxInsets = { left: 0.21, right: 0.305, top: 0.035, bottom: 0.015 };
+const pineappleHitboxInsets = { left: 0.2, right: 0.3, top: 0.03, bottom: 0.05 };
+
+const obstacleVariations = [
+    { name: 'classic', className: '', pines: [''] },
+    { name: 'small', className: '', pines: ['pine--small'] },
+    { name: 'large', className: '', pines: ['pine--large'] },
+    { name: 'pair', className: 'obstacle--pair', pines: ['', 'pine--small'] },
+    { name: 'flying', className: 'obstacle--flying', pines: ['pine--small'] }
+];
+
+const getGameSpeed = () => Math.min(1 + score / 1000, 1.6);
+
+recordElement.textContent = record;
 
 const jump = () => {
-    ana.classList.add('jump');
-
-    setTimeout(() => {
-
-        ana.classList.remove('jump');
-
-    }, 500);
-}
-
-const loop = setInterval(() => {
-
-    const pinePosition = pine.offsetLeft;
-    const anaPosition = +window.getComputedStyle(ana).bottom.replace('px', '');
-
-    if  (pinePosition <= 100 && pinePosition > 0 && anaPosition < 100) {
-
-        pine.style.animation = 'none';
-        pine.style.left = `${pinePosition}px`;
-
-        ana.style.animation = 'none';
-        ana.style.bottom = `${anaPosition}px`;
-
-        ana.src = './imagens/over.PNG';
-        ana.style.width = '150px'
-        ana.style.marginLeft = '10px'
-
-        clearInterval(loop);
+    if (!running || ana.classList.contains('jump')) {
+        return;
     }
 
-}, 19);
+    ana.classList.add('jump');
+};
 
-document.addEventListener('keydown', jump);
-document.addEventListener('pointerdown', jump);
+const overlaps = (first, second) => (
+    first.left < second.right &&
+    first.right > second.left &&
+    first.top < second.bottom &&
+    first.bottom > second.top
+);
+
+const getHitbox = (element, insets) => {
+    const bounds = element.getBoundingClientRect();
+
+    return {
+        left: bounds.left + bounds.width * insets.left,
+        right: bounds.right - bounds.width * insets.right,
+        top: bounds.top + bounds.height * insets.top,
+        bottom: bounds.bottom - bounds.height * insets.bottom
+    };
+};
+
+const spawnObstacle = () => {
+    if (!running) {
+        return;
+    }
+
+    const availableVariations = obstacleVariations.filter(
+        (variation) => variation.name !== lastObstacleVariation
+    );
+    const variation = availableVariations[
+        Math.floor(Math.random() * availableVariations.length)
+    ];
+    const obstacle = document.createElement('div');
+
+    lastObstacleVariation = variation.name;
+    obstacle.className = `obstacle ${variation.className}`.trim();
+    obstacle.setAttribute('aria-hidden', 'true');
+    obstacle.style.animationDuration = `${2000 / getGameSpeed()}ms`;
+
+    variation.pines.forEach((pineClass) => {
+        const pine = document.createElement('img');
+        pine.src = 'imagens/pine.png';
+        pine.className = `pine ${pineClass}`.trim();
+        pine.alt = '';
+        obstacle.append(pine);
+    });
+
+    obstacle.addEventListener('animationend', () => {
+        obstacle.remove();
+        if (running) {
+            nextObstacleTimer = window.setTimeout(
+                spawnObstacle,
+                (500 + Math.random() * 700) / getGameSpeed()
+            );
+        }
+    });
+
+    gameBoard.append(obstacle);
+};
+
+const endGame = () => {
+    running = false;
+    window.clearTimeout(nextObstacleTimer);
+    nextObstacleTimer = null;
+    gameBoard.classList.remove('is-running');
+    ana.classList.remove('jump');
+    ana.src = 'imagens/over.PNG';
+
+    finalScoreElement.textContent = score;
+    if (score > record) {
+        record = score;
+        recordElement.textContent = record;
+        localStorage.setItem(recordKey, record);
+        newRecordMessage.hidden = false;
+    } else {
+        newRecordMessage.hidden = true;
+    }
+
+    gameOverScreen.hidden = false;
+};
+
+const updateGame = (now) => {
+    if (!running) {
+        return;
+    }
+
+    score = Math.floor((now - startedAt) / 100);
+    scoreElement.textContent = score;
+
+    const characterHitbox = getHitbox(ana, characterHitboxInsets);
+    const pines = gameBoard.querySelectorAll('.pine');
+    const hasCollision = Array.from(pines).some(
+        (pine) => overlaps(characterHitbox, getHitbox(pine, pineappleHitboxInsets))
+    );
+
+    if (hasCollision) {
+        endGame();
+        return;
+    }
+
+    window.requestAnimationFrame(updateGame);
+};
+
+const startGame = () => {
+    score = 0;
+    scoreElement.textContent = score;
+    startedAt = performance.now();
+    running = true;
+    window.clearTimeout(nextObstacleTimer);
+    nextObstacleTimer = null;
+    lastObstacleVariation = '';
+    gameBoard.querySelectorAll('.obstacle').forEach((obstacle) => obstacle.remove());
+
+    startScreen.hidden = true;
+    gameOverScreen.hidden = true;
+    ana.src = originalAnaSrc;
+    ana.classList.remove('jump');
+
+    gameBoard.classList.add('is-running');
+    spawnObstacle();
+    window.requestAnimationFrame(updateGame);
+};
+
+ana.addEventListener('animationend', (event) => {
+    if (event.animationName === 'jump') {
+        ana.classList.remove('jump');
+    }
+});
+
+startButton.addEventListener('click', startGame);
+restartButton.addEventListener('click', startGame);
+
+document.addEventListener('keydown', (event) => {
+    if ((event.code === 'Space' || event.code === 'ArrowUp') && !event.repeat) {
+        event.preventDefault();
+        jump();
+    }
+});
+
+gameBoard.addEventListener('pointerdown', (event) => {
+    if (!event.target.closest('button')) {
+        jump();
+    }
+});
